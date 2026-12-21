@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Daily Task Automator</title>
-  <meta name="description" content="Free 24/7 task reminder automation with phone notifications and user authentication">
+  <meta name="description" content="Free 24/7 task reminder automation with phone notifications, user authentication, and monthly task context">
   <meta name="theme-color" content="#0e0f13" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
   <link rel="manifest" href="manifest.webmanifest">
@@ -17,6 +17,12 @@
   <script>
     try { const st = localStorage.getItem('uiStyle'); if (st) document.documentElement.dataset.style = st; } catch(e) {}
     try { const user = localStorage.getItem('user'); if (user) document.documentElement.dataset.user = user; } catch(e) {}
+    // Current month context
+    const currentMonth = "December 2026";
+    const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const today = new Date();
+    document.documentElement.dataset.month = monthNames[today.getMonth()];
+    document.documentElement.dataset.year = today.getFullYear();
   </script>
   <style>
   :root {
@@ -327,7 +333,7 @@
   }
   </style>
 </head>
-<body data-theme="dark">
+<body data-theme="dark" data-month="December" data-year="2026">
   
   <!-- Authentication Overlay -->
   <div class="auth-overlay" id="authOverlay">
@@ -408,7 +414,7 @@
         <span class="summary-main">
           <span>🎨 Look</span>
           <span class="sync-state" id="lookName">Classic</span>
-        </span>
+        </summary>
       </summary>
       <div class="panel-body">
         <div class="looks" id="looks"></div>
@@ -433,6 +439,7 @@
             <input type="radio" name="taskRepeat" id="repeatWeekdays" value="weekdays"><label for="repeatWeekdays">Weekdays</label>
             <input type="radio" name="taskRepeat" id="repeatWeekends" value="weekends"><label for="repeatWeekends">Weekends</label>
             <input type="radio" name="taskRepeat" id="repeatOnce" value="once"><label for="repeatOnce">Once</label>
+            <input type="radio" name="taskRepeat" id="repeatMonthly" value="monthly"><label for="repeatMonthly">Monthly</label>
           </div>
         </fieldset>
       </div>
@@ -755,7 +762,7 @@
     }
   }
 
-  const REPEAT_LABELS = { daily: 'Daily', weekdays: 'Weekdays', weekends: 'Weekends', once: 'Once' };
+  const REPEAT_LABELS = { daily: 'Daily', weekdays: 'Weekdays', weekends: 'Weekends', once: 'Once', monthly: 'Monthly' };
 
   function renderTasks() {
     const container = document.getElementById('tasksList');
@@ -844,6 +851,7 @@
   function runsOn(task, day) {
     if (task.repeat === 'weekdays') return day >= 1 && day <= 5;
     if (task.repeat === 'weekends') return day === 0 || day === 6;
+    if (task.repeat === 'monthly') return true; // Monthly runs every day
     return true;
   }
 
