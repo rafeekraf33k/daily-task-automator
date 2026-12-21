@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Daily Task Automator</title>
+  <meta name="description" content="Free 24/7 task reminder automation with phone notifications and user authentication">
+  <meta name="theme-color" content="#0e0f13" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tasks">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏰</text></svg>">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Archivo+Black&family=Bricolage+Grotesque:wght@600;800&family=Nunito:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+  <script>
+    try { const st = localStorage.getItem('uiStyle'); if (st) document.documentElement.dataset.style = st; } catch(e) {}
+    try { const user = localStorage.getItem('user'); if (user) document.documentElement.dataset.user = user; } catch(e) {}
+  </script>
+  <style>
+  :root {
+    --ground: #0e0f13;
+    --glow: rgba(255, 179, 71, 0.16);
+    --surface: #17181e;
+    --surface-2: #1f2129;
+    --line: #2a2c36;
+    --text: #f2efe9;
+    --text-dim: #a6a29a;
+    --text-muted: #6d6a64;
+    --accent: #ffb347;
+    --accent-ink: #1a1206;
+    --accent-soft: rgba(255, 179, 71, 0.14);
+    --done: #7bd389;
+    --danger: #ff6b6b;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --ground: #f6f2ea;
+      --glow: rgba(194, 98, 10, 0.12);
+      --surface: #fffdf8;
+      --surface-2: #f0ebe1;
+      --line: #e4ddcf;
+      --text: #1d1b17;
+      --text-dim: #5c574e;
+      --text-muted: #8f897d;
+      --accent: #c2620a;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(194, 98, 10, 0.1);
+      --done: #2f8f55;
+      --danger: #c43c3c;
+      --shadow: 0 10px 30px rgba(60, 40, 10, 0.08);
+      color-scheme: light;
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    background:
+      radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 60%),
+      var(--ground);
+    background-attachment: fixed;
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: max(1.5rem, env(safe-area-inset-top)) 1rem calc(5rem + env(safe-area-inset-bottom));
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  /* Auth overlay */
+  .auth-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--ground);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: opacity 0.3s ease;
+  }
+  .auth-overlay.hidden { display: none; }
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 2rem 1.5rem;
+    max-width: 360px;
+    width: 90%;
+    box-shadow: var(--shadow);
+    animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+  .auth-card h2 {
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-align: center;
+    margin-bottom: 1.5rem;
+    color: var(--text);
+  }
+  .auth-card p {
+    font-size: 0.875rem;
+    color: var(--text-dim);
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+  .auth-input {
+    width: 100%;
+    background: var(--ground);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.75rem 0.875rem;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 1rem;
+    margin-bottom: 0.875rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .auth-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .auth-input::placeholder { color: var(--text-muted); }
+  .auth-btn {
+    width: 100%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: none;
+    border-radius: 12px;
+    padding: 0.75rem 1.125rem;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.2s;
+    margin-top: 0.5rem;
+  }
+  .auth-btn:hover { opacity: 0.92; }
+  .auth-btn:active { transform: scale(0.97); }
+  .auth-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .divider {
+    height: 1px;
+    background: var(--line);
+    margin: 1rem 0;
+    position: relative;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    position: absolute;
+    width: 20%;
+    height: 1px;
+    background: var(--ground);
+    top: 50%;
+    transform: translateX(-50%);
+  }
+  .divider::before { left: 0; }
+  .divider::after { right: 0; }
+  .auth-switch {
+    font-size: 0.8125rem;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 0.75rem;
+  }
+  .auth-switch a {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .auth-switch a:hover { text-decoration: underline; }
+
+  /* Hide main app when auth is active */
+  body.auth-mode .app { display: none; }
+
+  /* ================= Looks (picked in the "Look" panel) ================= */
+
+  /* Skeuomorphism */
+  :root[data-style="skeuo"] {
+    --ground: #d8d3c8; --glow: transparent; --surface: #f3f0e9; --surface-2: #e7e2d7; --line: #b5ad9d;
+    --text: #2b2620; --text-dim: #5d5547; --text-muted: #8a816f; --accent: #e8860c; --accent-ink: #fff;
+    --accent-soft: rgba(232, 134, 12, 0.18); --done: #3f9a4a; --danger: #c0392b; color-scheme: light;
+  }
+  [data-style="skeuo"] body { background: repeating-linear-gradient(90deg, rgba(0,0,0,.025) 0 2px, transparent 2px 4px), linear-gradient(#e3ded3, #cfc8bb); }
+  [data-style="skeuo"] .hero, [data-style="skeuo"] .panel, [data-style="skeuo"] .slot-card {
+    background: linear-gradient(#fbfaf6, #e9e4da);
+    border: 1px solid #a9a08e;
+    box-shadow: inset 0 1px 0 #fff, 0 2px 0 #b3aa98, 0 10px 20px rgba(60, 45, 20, 0.18);
+  }
+  [data-style="skeuo"] .clock {
+    background: linear-gradient(#24331f, #1a2617); color: #a8ff8f; padding: 0.25rem 0.75rem; border-radius: 10px;
+    border: 2px solid #8d8574; box-shadow: inset 0 3px 8px rgba(0,0,0,.6), 0 1px 0 #fff;
+    text-shadow: 0 0 8px rgba(168, 255, 143, 0.6);
+  }
+  [data-style="skeuo"] .clock small { color: #6fd35a; }
+  [data-style="skeuo"] button {
+    background: linear-gradient(#ffb44d, #e07b00); border: 1px solid #a85a00;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 2px 3px rgba(0,0,0,.25); text-shadow: 0 -1px 0 rgba(0,0,0,.25);
+  }
+  [data-style="skeuo"] .btn-secondary, [data-style="skeuo"] .icon-btn {
+    background: linear-gradient(#fff, #e2ddd2); color: var(--text); border: 1px solid #a9a08e; text-shadow: none;
+  }
+  [data-style="skeuo"] input[type="text"], [data-style="skeuo"] input[type="password"], [data-style="skeuo"] input[type="time"], [data-style="skeuo"] textarea {
+    background: #fdfcf9; border: 1px solid #a9a08e; box-shadow: inset 0 2px 4px rgba(0,0,0,.18);
+  }
+  [data-style="skeuo"] .progress-track { height: 10px; background: #cfc8ba; box-shadow: inset 0 2px 3px rgba(0,0,0,.3); }
+  [data-style="skeuo"] .progress-fill { background: linear-gradient(#7fd36f, #3f9a4a); box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
+  [data-style="skeuo"] .chips label { background: linear-gradient(#fff, #e4dfd4); border-color: #a9a08e; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  [data-style="skeuo"] .chips input:checked + label { background: linear-gradient(#d06d00, #ffae42); box-shadow: inset 0 2px 4px rgba(0,0,0,.35); }
+  [data-style="skeuo"] .check .box { background: linear-gradient(#fff, #ddd7cb); border: 1px solid #8d8574; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  [data-style="skeuo"] .timeline::before { width: 4px; background: #bdb5a5; box-shadow: inset 1px 1px 2px rgba(0,0,0,.35); }
+  [data-style="skeuo"] .tag { background: #e0d9ca; border: 1px solid #c2b9a6; }
+
+  /* Neumorphism */
+  :root[data-style="neu"] {
+    --ground: #e4e8ef; --glow: transparent; --surface: #e4e8ef; --surface-2: #e4e8ef; --line: transparent;
+    --text: #3d4459; --text-dim: #6b7389; --text-muted: #9aa1b3; --accent: #5865f2; --accent-ink: #5865f2;
+    --accent-soft: rgba(88, 101, 242, 0.15); --done: #2fb47c; --danger: #e25563;
+    --raise: 8px 8px 16px #c3c8d2, -8px -8px 16px #ffffff; --press: inset 5px 5px 10px #c3c8d2, inset -5px -5px 10px #ffffff;
+    color-scheme: light;
+  }
+  [data-style="neu"] body { background: var(--ground); }
+  [data-style="neu"] .hero, [data-style="neu"] .panel, [data-style="neu"] .slot-card { border: 0; box-shadow: var(--raise); background: var(--surface); }
+  [data-style="neu"] .hero::after { display: none; }
+  [data-style="neu"] .notify { background: var(--surface); }
+  [data-style="neu"] input[type="text"], [data-style="neu"] input[type="password"], [data-style="neu"] input[type="time"], [data-style="neu"] textarea {
+    background: var(--ground); border: 0; box-shadow: var(--press);
+  }
+  [data-style="neu"] input:focus, [data-style="neu"] textarea:focus { box-shadow: var(--press), 0 0 0 2px var(--accent-soft); }
+  [data-style="neu"] button, [data-style="neu"] .btn-secondary { background: var(--ground); color: var(--accent); border: 0; box-shadow: var(--raise); }
+  [data-style="neu"] button:active { box-shadow: var(--press); transform: none; }
+  [data-style="neu"] .icon-btn { box-shadow: none; color: var(--text-muted); }
+  [data-style="neu"] .chips label { border: 0; box-shadow: 4px 4px 8px #c3c8d2, -4px -4px 8px #fff; }
+  [data-style="neu"] .chips input:checked + label { background: var(--ground); color: var(--accent); box-shadow: var(--press); }
+  [data-style="neu"] .progress-track { height: 12px; background: var(--ground); box-shadow: var(--press); }
+  [data-style="neu"] .progress-fill { background: linear-gradient(90deg, #7b86ff, #5865f2); }
+  [data-style="neu"] .check .box { border: 0; box-shadow: var(--press); }
+  [data-style="neu"] .check input:checked + .box { background: var(--done); box-shadow: inset 2px 2px 4px rgba(0,0,0,.2); }
+  [data-style="neu"] .timeline::before { background: transparent; box-shadow: inset 2px 2px 3px #c3c8d2, inset -2px -2px 3px #fff; width: 6px; }
+  [data-style="neu"] .slot-dot { background: var(--ground); border: 0; box-shadow: 3px 3px 6px #c3c8d2, -3px -3px 6px #fff; }
+  [data-style="neu"] .slot.next .slot-card { box-shadow: var(--raise), 0 0 0 2px var(--accent); }
+  [data-style="neu"] .tag { background: var(--ground); box-shadow: var(--press); }
+  [data-style="neu"] .status-bar { background: var(--ground); border: 0; box-shadow: var(--raise); }
+  [data-style="neu"] .empty-state { border: 0; box-shadow: var(--press); }
+
+  /* Glassmorphism */
+  :root[data-style="glass"] {
+    --ground: #1b1035; --glow: transparent; --surface: rgba(255,255,255,0.12); --surface-2: rgba(255,255,255,0.16); --line: rgba(255,255,255,0.28);
+    --text: #ffffff; --text-dim: rgba(255,255,255,0.78); --text-muted: rgba(255,255,255,0.55); --accent: #ffd166; --accent-ink: #2a1a00;
+    --accent-soft: rgba(255, 209, 102, 0.25); --done: #6ef3b0; --danger: #ff8fa3; --shadow: 0 8px 32px rgba(10, 0, 40, 0.35); color-scheme: dark;
+  }
+  [data-style="glass"] body {
+    background:
+      radial-gradient(40% 35% at 15% 15%, #ff5fa2 0%, transparent 70%),
+      radial-gradient(45% 40% at 90% 30%, #4f7cff 0%, transparent 70%),
+      radial-gradient(50% 40% at 30% 90%, #8f5bff 0%, transparent 70%),
+      radial-gradient(35% 30% at 85% 85%, #00d2c6 0%, transparent 70%),
+      #1b1035;
+    background-attachment: fixed;
+  }
+  [data-style="glass"] .hero, [data-style="glass"] .panel, [data-style="glass"] .slot-card, [data-style="glass"] .status-bar {
+    background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+    backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+  }
+  [data-style="glass"] .hero::after { display: none; }
+  [data-style="glass"] input[type="text"], [data-style="glass"] input[type="password"], [data-style="glass"] input[type="time"], [data-style="glass"] textarea {
+    background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3);
+  }
+  [data-style="glass"] ::placeholder { color: rgba(255,255,255,0.6); }
+  [data-style="glass"] .btn-secondary, [data-style="glass"] .tag, [data-style="glass"] .chips label { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.3); color: #fff; }
+  [data-style="glass"] .slot-dot { background: rgba(255,255,255,0.3); border-color: #fff; }
+  [data-style="glass"] .timeline::before { background: rgba(255,255,255,0.3); }
+
+  /* Claymorphism */
+  :root[data-style="clay"] {
+    --ground: #f1eaff; --glow: transparent; --surface: #ffffff; --surface-2: #f6f0ff; --line: transparent;
+    --text: #2e2350; --text-dim: #5f5585; --text-muted: #9a90bd; --accent: #7c5cff; --accent-ink: #fff;
+    --accent-soft: rgba(124, 92, 255, 0.2); --done: #2ecf8f; --danger: #ff6b8b; color-scheme: light;
+    --clay: inset -6px -8px 14px rgba(70, 40, 160, 0.10), inset 6px 6px 12px rgba(255, 255, 255, 0.9), 10px 16px 28px rgba(110, 80, 200, 0.20);
+  }
+  [data-style="clay"] body { font-family: 'Nunito', 'Inter', sans-serif; background: radial-gradient(60% 40% at 80% 0%, #ffe3f1, transparent), radial-gradient(60% 40% at 0% 60%, #dff6ff, transparent), #f1eaff; background-attachment: fixed; }
+  [data-style="clay"] .greeting, [data-style="clay"] .hero-title, [data-style="clay"] .composer-title, [data-style="clay"] .section-head h2 { font-family: 'Nunito', sans-serif; font-weight: 800; }
+  [data-style="clay"] .hero { background: #ffd9b8; border: 0; border-radius: 32px; box-shadow: var(--clay); }
+  [data-style="clay"] .hero::after { display: none; }
+  [data-style="clay"] .eyebrow { color: #b24d00; }
+  [data-style="clay"] .panel { border: 0; border-radius: 28px; box-shadow: var(--clay); }
+  [data-style="clay"] .notify { background: #d6f5ff; }
+  [data-style="clay"] .slot-card { border: 0; border-radius: 24px; box-shadow: var(--clay); }
+  [data-style="clay"] .slot:nth-child(4n+1) .slot-card { background: #e8ddff; }
+  [data-style="clay"] .slot:nth-child(4n+2) .slot-card { background: #d6f5e6; }
+  [data-style="clay"] .slot:nth-child(4n+3) .slot-card { background: #ffe0ea; }
+  [data-style="clay"] .slot:nth-child(4n+4) .slot-card { background: #fff3c4; }
+  [data-style="clay"] .slot.next .slot-card { outline: 3px solid var(--accent); }
+  [data-style="clay"] button { border-radius: 18px; box-shadow: inset -4px -5px 8px rgba(0,0,0,0.18), inset 4px 4px 8px rgba(255,255,255,0.35), 6px 10px 18px rgba(124, 92, 255, 0.35); }
+  [data-style="clay"] .btn-secondary { background: #fff; box-shadow: var(--clay); border: 0; }
+  [data-style="clay"] .icon-btn { box-shadow: none; }
+  [data-style="clay"] input[type="text"], [data-style="clay"] input[type="password"], [data-style="clay"] input[type="time"], [data-style="clay"] textarea {
+    background: #f6f0ff; border: 0; border-radius: 18px; box-shadow: inset 4px 4px 10px rgba(110, 80, 200, 0.15), inset -4px -4px 10px #fff;
+  }
+  [data-style="clay"] .chips label { border: 0; background: #fff; box-shadow: 3px 5px 10px rgba(110, 80, 200, 0.15); }
+  [data-style="clay"] .progress-track { height: 12px; background: rgba(255,255,255,0.7); }
+  [data-style="clay"] .progress-fill { background: linear-gradient(90deg, #ff8a5c, #ff5f8f); }
+  [data-style="clay"] .check .box { border-radius: 10px; border: 0; background: #fff; box-shadow: inset 2px 2px 5px rgba(110, 80, 200, 0.2); }
+  [data-style="clay"] .tag { background: rgba(255,255,255,0.75); }
+  [data-style="clay"] .timeline::before { width: 4px; background: #d9ccff; }
+  [data-style="clay"] .slot-dot { width: 16px; height: 16px; border: 0; background: #c9b8ff; }
+
+  /* Brutalism */
+  :root[data-style="brutal"] {
+    --ground: #f4f4f0; --glow: transparent; --surface: #ffffff; --surface-2: #ffffff; --line: #000;
+    --text: #000; --text-dim: #222; --text-muted: #555; --accent: #c6ff00; --accent-ink: #000;
+  }
+  </style>
+</head>
+<body data-theme="dark">
+  
+  <!-- Authentication Overlay -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+      <h2>Welcome Back</h2>
+      <p>Sign in to access your synced tasks across devices</p>
+      
+      <input type="text" class="auth-input" id="username" placeholder="Username" required>
+      <input type="password" class="auth-input" id="password" placeholder="Password" required>
+      
+      <div class="divider"></div>
+      
+      <button class="auth-btn" onclick="login()">Sign In</button>
+      
+      <div class="divider"></div>
+      
+      <div class="auth-switch">
+        <p>New here? <a onclick="showRegister()">Create account</a></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="app" id="app">
+    <header class="top">
+      <div>
+        <div class="greeting" id="greeting">Hello</div>
+        <div class="date" id="todayDate"></div>
+      </div>
+      <div class="clock" id="liveClock" aria-label="Current time">--:--</div>
+    </header>
+
+    <section class="hero" aria-live="polite">
+      <div class="eyebrow">Up next</div>
+      <div class="hero-title" id="heroTitle">Nothing scheduled</div>
+      <div class="hero-when" id="heroWhen">Add a task below to get reminded.</div>
+      <div class="progress">
+        <div class="progress-track" role="progressbar" aria-label="Tasks done" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+          <span class="progress-fill" id="progressFill"></span>
+        </div>
+        <span id="progressText">0 of 0 done</span>
+      </div>
+    </section>
+
+    <div class="panel notify" id="notificationBanner">
+      <p>🔔 Turn on notifications to get reminders on this device.</p>
+      <button class="btn-small" onclick="enableNotifications()">Turn on</button>
+    </div>
+
+    <details class="panel" id="syncPanel">
+      <summary>
+        <span class="summary-main">
+          <span>🔄 Sync phone &amp; computer</span>
+          <span class="sync-state" id="syncState">Not connected</span>
+        </span>
+      </summary>
+      <div class="panel-body">
+        <div id="syncSetup">
+          <p>Your tasks are saved in a private GitHub Gist. Do this once on each device:</p>
+          <ol style="margin-top:0.5rem">
+            <li>Open <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Daily%20Task%20Automator" target="_blank" rel="noopener">GitHub → New token</a> (only the <strong>gist</strong> scope is needed). Choose an expiration and click Generate.</li>
+            <li>Paste the token below and tap Connect. Use the same token on your phone and your computer.</li>
+          </ol>
+          <div style="margin-top:0.875rem">
+            <label for="syncToken">GitHub token</label>
+            <input type="password" id="syncToken" placeholder="ghp_..." autocomplete="off">
+          </div>
+        </div>
+        <div class="actions">
+          <button id="syncConnectBtn" onclick="connectSync()">Connect</button>
+          <button id="syncNowBtn" class="btn-secondary hidden" onclick="syncNow()">Sync now</button>
+          <button id="syncDisconnectBtn" class="btn-secondary hidden" onclick="disconnectSync()">Disconnect this device</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="panel" id="lookPanel">
+      <summary>
+        <span class="summary-main">
+          <span>🎨 Look</span>
+          <span class="sync-state" id="lookName">Classic</span>
+        </span>
+      </summary>
+      <div class="panel-body">
+        <div class="looks" id="looks"></div>
+      </div>
+    </details>
+
+    <form class="panel composer" onsubmit="addTask(); return false;">
+      <div class="composer-title">New reminder</div>
+      <div>
+        <label for="taskTitle">Task</label>
+        <input type="text" id="taskTitle" placeholder="What do you need to do?" required>
+      </div>
+      <div class="row">
+        <div>
+          <label for="taskTime">Time</label>
+          <input type="time" id="taskTime" required>
+        </div>
+        <fieldset>
+          <legend class="field-label">Repeat</legend>
+          <div class="chips">
+            <input type="radio" name="taskRepeat" id="repeatDaily" value="daily" checked><label for="repeatDaily">Daily</label>
+            <input type="radio" name="taskRepeat" id="repeatWeekdays" value="weekdays"><label for="repeatWeekdays">Weekdays</label>
+            <input type="radio" name="taskRepeat" id="repeatWeekends" value="weekends"><label for="repeatWeekends">Weekends</label>
+            <input type="radio" name="taskRepeat" id="repeatOnce" value="once"><label for="repeatOnce">Once</label>
+          </div>
+        </fieldset>
+      </div>
+      <details class="more">
+        <summary>Add a note</summary>
+        <label for="taskDesc" class="sr-only">Note</label>
+        <textarea id="taskDesc" placeholder="Details, links, anything…"></textarea>
+      </details>
+      <button type="submit">Add reminder</button>
+    </form>
+
+    <div class="section-head">
+      <h2>Your day</h2>
+      <span id="taskCount"></span>
+    </div>
+
+    <ol class="timeline" id="tasksList"></ol>
+
+    <div class="empty-state" id="emptyState">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <polyline points="12 6 12 12 16 14"/>
+      </svg>
+      <p>No tasks yet. Add your first reminder above.</p>
+    </div>
+  </div>
+
+  <div class="status-bar hidden" id="statusBar" role="status"></div>
+
+  <script>
+  // Task storage and state
+  let tasks = [];
+  let notificationPermission = 'default';
+  let nextCheckTimeout = null;
+  let currentUser = null;
+
+  // Initialize
+  function init() {
+    // Check authentication state
+    const user = localStorage.getItem('user');
+    if (!user) {
+      showAuthOverlay();
+      return;
+    }
+    
+    currentUser = JSON.parse(user);
+    document.documentElement.dataset.user = currentUser.username;
+    
+    loadTasks();
+    updateClock();
+    setInterval(updateClock, 1000);
+    checkNotificationPermission();
+    renderTasks();
+    scheduleNextCheck();
+    checkReminders();
+    initSync();
+    renderLooks();
+    registerServiceWorker();
+    // Phones pause hidden pages; catch up as soon as the app is back on screen
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') { checkReminders(); renderTasks(); }
+    });
+  }
+
+  // Show authentication overlay
+  function showAuthOverlay() {
+    document.getElementById('authOverlay').classList.remove('hidden');
+    document.getElementById('app').classList.add('hidden');
+  }
+
+  // Hide authentication overlay
+  function hideAuthOverlay() {
+    document.getElementById('authOverlay').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+  }
+
+  // Toggle between login and register
+  function showLogin() {
+    document.getElementById('authOverlay').innerHTML = `
+      <div class="auth-card">
+        <h2>Welcome Back</h2>
+        <p>Sign in to access your synced tasks across devices</p>
+        
+        <input type="text" class="auth-input" id="username" placeholder="Username" required>
+        <input type="password" class="auth-input" id="password" placeholder="Password" required>
+        
+        <div class="divider"></div>
+        
+        <button class="auth-btn" onclick="login()">Sign In</button>
+        
+        <div class="divider"></div>
+        
+        <div class="auth-switch">
+          <p>Don't have an account? <a onclick="showRegister()">Create account</a></p>
+        </div>
+      </div>
+    `;
+  }
+
+  function showRegister() {
+    document.getElementById('authOverlay').innerHTML = `
+      <div class="auth-card">
+        <h2>Create Account</h2>
+        <p>Sign up to save your tasks and sync across devices</p>
+        
+        <input type="text" class="auth-input" id="username" placeholder="Choose a username" required>
+        <input type="password" class="auth-input" id="password" placeholder="Create a password" required>
+        
+        <div class="divider"></div>
+        
+        <button class="auth-btn" onclick="register()">Create Account</button>
+        
+        <div class="divider"></div>
+        
+        <div class="auth-switch">
+          <p>Already have an account? <a onclick="showLogin()">Sign in</a></p>
+        </div>
+      </div>
+    `;
+  }
+
+  function login() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+    
+    if (!username || !password) {
+      alert('Please enter both username and password');
+      return;
+    }
+    
+    // Simple authentication - create user session
+    const user = { username, password };
+    localStorage.setItem('user', JSON.stringify(user));
+    
+    // Store some basic user preferences
+    writeSetting('uiStyle', readSetting('uiStyle'));
+    
+    hideAuthOverlay();
+    updateStatus(`✅ Welcome back, ${escapeHtml(username)}!`);
+  }
+
+  function register() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+    
+    if (!username || !password) {
+      alert('Please enter both username and password');
+      return;
+    }
+    
+    // Check if username already exists
+    const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
+    if (existingUsers.some(u => u.username === username)) {
+      alert('Username already taken. Please choose another.');
+      return;
+    }
+    
+    const user = { username, password };
+    existingUsers.push(user);
+    localStorage.setItem('users', JSON.stringify(existingUsers));
+    
+    // Log in the new user
+    const currentUser = user;
+    localStorage.setItem('user', JSON.stringify(currentUser));
+    writeSetting('uiStyle', readSetting('uiStyle'));
+    
+    hideAuthOverlay();
+    updateStatus(`✅ Account created and logged in as ${escapeHtml(username)}!`);
+  }
+
+  // Escape HTML special characters
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Clock
+  function updateClock() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    document.getElementById('liveClock').innerHTML =
+      `${pad(now.getHours())}:${pad(now.getMinutes())}<small>:${pad(now.getSeconds())}</small>`;
+    const h = now.getHours();
+    document.getElementById('greeting').textContent =
+      h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    document.getElementById('todayDate').textContent =
+      now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  // Notification permission
+  function checkNotificationPermission() {
+    if ('Notification' in window) {
+      notificationPermission = Notification.permission;
+      if (notificationPermission === 'granted') {
+        document.getElementById('notificationBanner').classList.add('hidden');
+      }
+    }
+  }
+
+  function enableNotifications() {
+    if (!('Notification' in window)) {
+      const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      alert(iPhone
+        ? 'On iPhone, reminders need the app on your Home Screen: tap Share, then "Add to Home Screen". Open the app from there and tap Turn on again.'
+        : 'Your browser does not support notifications. Try Chrome, Firefox, or Safari.');
+      return;
+    }
+
+    Notification.requestPermission().then(permission => {
+      notificationPermission = permission;
+      if (permission === 'granted') {
+        document.getElementById('notificationBanner').classList.add('hidden');
+        showNotification('Notifications Enabled', 'You will now receive task reminders!');
+        updateStatus('✅ Notifications enabled');
+      } else {
+        alert('Please enable notifications in your browser settings to receive reminders.');
+      }
+    });
+  }
+
+  async function showNotification(title, body, tag) {
+    if (notificationPermission !== 'granted') return;
+    const options = { body, icon: ICON_URL, badge: ICON_URL, tag: tag || 'task-reminder', requireInteraction: true, vibrate: [300, 150, 300] };
+    try {
+      const reg = swRegistration || ('serviceWorker' in navigator && await navigator.serviceWorker.getRegistration());
+      if (reg) {
+        await reg.showNotification(title, options);
+      } else {
+        const notification = new Notification(title, options);
+        notification.onclick = () => { window.focus(); notification.close(); };
+      }
+    } catch(e) {
+      console.error('Notification failed:', e);
+    }
+  }
+
+  // Task management
+  function loadTasks() {
+    try {
+      const stored = localStorage.getItem('dailyTasks');
+      if (stored) {
+        tasks = JSON.parse(stored);
+      }
+    } catch(e) {
+      tasks = [];
+    }
+    // Older tasks have no timestamp; their creation time is the id
+    tasks.forEach(t => { if (!t.updatedAt) t.updatedAt = t.id; });
+  }
+
+  function saveTasks(changed = true) {
+    try {
+      localStorage.setItem('dailyTasks', JSON.stringify(tasks));
+    } catch(e) {
+      console.error('Could not save tasks:', e);
+    }
+    if (changed) schedulePush();
+  }
+
+  function addTask() {
+    const title = document.getElementById('taskTitle').value.trim();
+    const desc = document.getElementById('taskDesc').value.trim();
+    const time = document.getElementById('taskTime').value;
+    const repeat = document.querySelector('input[name="taskRepeat"]:checked').value;
+
+    if (!title || !time) {
+      alert('Please fill in task name and time');
+      return;
+    }
+
+    const task = {
+      id: Date.now(),
+      title,
+      desc,
+      time,
+      repeat,
+      completed: false,
+      lastNotified: null,
+      updatedAt: Date.now(),
+      userId: currentUser ? currentUser.username : 'local'
+    };
+
+    tasks.push(task);
+    saveTasks();
+    renderTasks();
+
+    // Clear form
+    document.getElementById('taskTitle').value = '';
+    document.getElementById('taskDesc').value = '';
+    document.getElementById('taskTime').value = '';
+    document.getElementById('repeatDaily').checked = true;
+
+    updateStatus(`✅ Added "${escapeHtml(title)}"`);
+    scheduleNextCheck();
+  }
+
+  function toggleTask(id) {
+    const task = tasks.find(t => t.id === id);
+    if (task) {
+      const done = !isDone(task);
+      task.completed = done;
+      task.completedOn = done ? todayKey() : null;
+      task.updatedAt = Date.now();
+      saveTasks();
+      renderTasks();
+      updateStatus(done ? `✓ Completed "${escapeHtml(task.title)}"` : `Marked "${escapeHtml(task.title)}" as not done`);
+    }
+  }
+
+  function deleteTask(id) {
+    const task = tasks.find(t => t.id === id);
+    if (task && confirm(`Delete "${task.title}"?`)) {
+      task.deleted = true;
+      task.updatedAt = Date.now();
+      saveTasks();
+      renderTasks();
+      updateStatus(`🗑️ Deleted "${escapeHtml(task.title)}"`);
+      scheduleNextCheck();
+    }
+  }
+
+  const REPEAT_LABELS = { daily: 'Daily', weekdays: 'Weekdays', weekends: 'Weekends', once: 'Once' };
+
+  function renderTasks() {
+    const container = document.getElementById('tasksList');
+    const emptyState = document.getElementById('emptyState');
+    const visible = liveTasks();
+    const done = visible.filter(t => isDone(t)).length;
+
+    document.getElementById('taskCount').textContent =
+      visible.length ? `${visible.length} reminder${visible.length === 1 ? '' : 's'}` : '';
+    const pct = visible.length ? Math.round(done / visible.length * 100) : 0;
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressTrack').setAttribute('aria-valuenow', pct);
+    document.getElementById('progressText').textContent = `${done} of ${visible.length} done`;
+    updateNextReminderStatus();
+
+    emptyState.style.display = visible.length ? 'none' : 'block';
+    const now = new Date();
+    const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const next = nextUp();
+
+    container.innerHTML = visible
+      .sort((a, b) => a.time.localeCompare(b.time))
+      .map(task => {
+        const state = [
+          isDone(task) ? 'done' : '',
+          next && next.task.id === task.id ? 'next' : '',
+          task.time < nowTime ? 'past' : ''
+        ].join(' ');
+        const title = escapeHtml(task.title);
+        return `
+      <li class="slot ${state}">
+        <time class="slot-time">${task.time}</time>
+        <span class="slot-dot" aria-hidden="true"></span>
+        <div class="slot-card">
+          <label class="check">
+            <input type="checkbox" ${isDone(task) ? 'checked' : ''} onchange="toggleTask(${task.id})" aria-label="Done: ${title}">
+            <span class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </label>
+          <div class="slot-body">
+            <div class="task-title">${title}</div>
+            ${task.desc ? `<div class="task-desc">${escapeHtml(task.desc)}</div>` : ''}
+            <span class="tag">${REPEAT_LABELS[task.repeat] || escapeHtml(task.repeat)}</span>
+          </div>
+          <button class="icon-btn" onclick="deleteTask(${task.id})" aria-label="Delete ${title}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </button>
+        </div>
+      </li>`;
+      }).join('');
+  }
+
+  // Reminder checking
+  function scheduleNextCheck() {
+    if (nextCheckTimeout) {
+      clearTimeout(nextCheckTimeout);
+    }
+
+    const now = new Date();
+    const nextMinute = new Date(now);
+    nextMinute.setSeconds(0);
+    nextMinute.setMilliseconds(0);
+    nextMinute.setMinutes(nextMinute.getMinutes() + 1);
+
+    const msUntilNext = nextMinute - now;
+
+    nextCheckTimeout = setTimeout(() => {
+      checkReminders();
+      renderTasks();
+      scheduleNextCheck();
+    }, msUntilNext);
+
+    updateNextReminderStatus();
+  }
+
+  // ---- Reminder rules (tested in tests/reminders.test.js)
+  function todayKey(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // Repeating tasks count as done only on the day they were ticked off
+  function isDone(task, now = new Date()) {
+    if (!task.completed) return false;
+    return task.repeat === 'once' || task.completedOn === todayKey(now);
+  }
+
+  function runsOn(task, day) {
+    if (task.repeat === 'weekdays') return day >= 1 && day <= 5;
+    if (task.repeat === 'weekends') return day === 0 || day === 6;
+    return true;
+  }
+
+  // Due from its minute until an hour later, so a paused phone still catches up
+  function isDue(task, now) {
+    if (task.deleted || isDone(task, now) || !runsOn(task, now.getDay())) return false;
+    const [h, m] = task.time.split(':').map(Number);
+    const dueAt = new Date(now);
+    dueAt.setHours(h, m, 0, 0);
+    const late = now - dueAt;
+    if (late < 0 || late >= 60 * 60 * 1000) return false;
+    if (task.id > dueAt.getTime()) return false; // created after today's time had passed
+    if (!task.lastNotified) return true;
+    return task.repeat !== 'once' && todayKey(new Date(task.lastNotified)) !== todayKey(now);
+  }
+  // ---- end reminder rules
+
+  function checkReminders() {
+    const now = new Date();
+    liveTasks().filter(task => isDue(task, now)).forEach(task => {
+      showNotification(`⏰ ${task.title}`, task.desc || 'Time to do this task!', `task-${task.id}`);
+      updateStatus(`⏰ <strong>${escapeHtml(task.title)}</strong>${task.desc ? ' · ' + escapeHtml(task.desc) : ''}`, 20000);
+      if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+      task.lastNotified = now.toISOString();
+      // Kept on this device only, so a reminder doesn't count as an edit
+      saveTasks(false);
+    });
+  }
+
+  // The nearest unfinished task, counting forward from now (wraps past midnight)
+  function nextUp() {
+    const now = new Date();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    return liveTasks()
+      .filter(t => !isDone(t) && !(t.repeat === 'once' && t.lastNotified))
+      .map(t => {
+        const [h, m] = t.time.split(':').map(Number);
+        const diff = h * 60 + m - currentMinutes;
+        return { task: t, diff: diff >= 0 ? diff : diff + 1440 };
+      })
+      .sort((a, b) => a.diff - b.diff)[0] || null;
+  }
+
+  function updateNextReminderStatus() {
+    const next = nextUp();
+    const title = document.getElementById('heroTitle');
+    const when = document.getElementById('heroWhen');
+    if (next) {
+      const hours = Math.floor(next.diff / 60);
+      const mins = next.diff % 60;
+      const timeStr = next.diff === 0 ? 'now' : 'in ' + (hours > 0 ? `${hours}h ${mins}m` : `${mins}m`);
+      title.textContent = next.task.title;
+      when.innerHTML = `<span class="mono">${next.task.time}</span> · <strong>${timeStr}</strong>`;
+    } else {
+      title.textContent = liveTasks().length ? 'All done 🎉' : 'Nothing scheduled';
+      when.textContent = liveTasks().length ? 'Every reminder is checked off.' : 'Add a task below to get reminded.';
+    }
+  }
+
+  // Short message at the bottom of the screen that fades after a few seconds
+  let statusTimer = null;
+  function updateStatus(html, ms = 3500) {
+    const bar = document.getElementById('statusBar');
+    bar.innerHTML = html;
+    bar.classList.remove('hidden');
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => bar.classList.add('hidden'), ms);
+  }
+
+  // ---- Sync across devices (private GitHub Gist) ----
+  const GIST_FILE = 'daily-task-automator.json';
+  const GH_API = 'https://api.github.com';
+  let syncToken = null;
+  let syncGistId = null;
+  let pushTimer = null;
+  let syncing = false;
+  let syncQueued = false;
+  let users = null;
+
+  function readSetting(key) {
+    try { return localStorage.getItem(key); } catch(e) { return null; }
+  }
+
+  function writeSetting(key, value) {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch(e) {}
+  }
+
+  function setSyncState(text, kind) {
+    const el = document.getElementById('syncState');
+    el.textContent = text;
+    el.className = 'sync-state' + (kind ? ' ' + kind : '');
+  }
+
+  function showSyncConnected(connected) {
+    document.getElementById('syncSetup').classList.toggle('hidden', connected);
+    document.getElementById('syncConnectBtn').classList.toggle('hidden', connected);
+    document.getElementById('syncNowBtn').classList.toggle('hidden', !connected);
+    document.getElementById('syncDisconnectBtn').classList.toggle('hidden', !connected);
+  }
+
+  async function gh(path, options = {}) {
+    const res = await fetch(GH_API + path, {
+      ...options,
+      cache: 'no-store',
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': `Bearer ${syncToken}`,
+        ...(options.body ? { 'Content-Type': 'application/json' } : {})
+      }
+    });
+    if (res.status === 401) throw new Error('Token was rejected. It may be expired or mistyped.');
+    if (!res.ok) throw new Error(`GitHub error ${res.status}`);
+    return res.json();
+  }
+
+  // Use the same gist on every device: find the one holding our file, or create it
+  async function findOrCreateGist() {
+    for (let page = 1; page <= 10; page++) {
+      const list = await gh(`/gists?per_page=100&page=${page}`);
+      const found = list.find(g => g.files && g.files[GIST_FILE]);
+      if (found) return found.id;
+      if (list.length < 100) break;
+    }
+    const created = await gh('/gists', {
+      method: 'POST',
+      body: JSON.stringify({
+        description: 'Daily Task Automator — synced tasks',
+        public: false,
+        files: { [GIST_FILE]: { content: JSON.stringify({ tasks: [] }) } }
+      })
+    });
+    return created.id;
+  }
+
+  async function readRemoteTasks() {
+    const gist = await gh(`/gists/${syncGistId}`);
+    const file = gist.files[GIST_FILE];
+    if (!file) return [];
+    try {
+      const data = JSON.parse(file.content);
+      return Array.isArray(data.tasks) ? data.tasks : [];
+    } catch(e) {
+      return [];
+    }
+  }
+
+  // For each task, the most recently edited copy wins
+  function mergeTasks(local, remote) {
+    const byId = new Map();
+    local.forEach(t => byId.set(t.id, t));
+    remote.forEach(r => {
+      const l = byId.get(r.id);
+      if (!l) {
+        byId.set(r.id, { ...r, lastNotified: null });
+      } else if ((r.updatedAt || 0) > (l.updatedAt || 0)) {
+        byId.set(r.id, { ...r, lastNotified: l.lastNotified });
+      }
+    });
+    return [...byId.values()];
+  }
+
+  // Shared copy without device-only fields; deletions older than 30 days are dropped
+  function sharedCopy(list) {
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    return list
+      .filter(t => !(t.deleted && t.updatedAt < cutoff))
+      .map(({ lastNotified, ...rest }) => rest)
+      .sort((a, b) => a.id - b.id);
+  }
+
+  async function syncNow() {
+    if (!syncToken || !syncGistId) return;
+    if (syncing) { syncQueued = true; return; }
+    syncing = true;
+    setSyncState('Syncing…');
+    try {
+      const remote = await readRemoteTasks();
+      tasks = mergeTasks(tasks, remote);
+      const outgoing = sharedCopy(tasks);
+      if (JSON.stringify(outgoing) !== JSON.stringify(sharedCopy(remote))) {
+        await gh(`/gists/${syncGistId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            files: { [GIST_FILE]: { content: JSON.stringify({ tasks: outgoing }, null, 1) } }
+          })
+        });
+      }
+      const keep = new Set(outgoing.map(t => t.id));
+      tasks = tasks.filter(t => keep.has(t.id));
+      saveTasks(false);
+      renderTasks();
+      updateNextReminderStatus();
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      setSyncState(`Synced ${time}`, 'ok');
+    } catch(e) {
+      setSyncState(navigator.onLine === false ? 'Offline. Will sync later.' : e.message, 'err');
+    } finally {
+      syncing = false;
+      if (syncQueued) { syncQueued = false; syncNow(); }
+    }
+  }
+
+  function schedulePush() {
+    if (!syncToken) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(syncNow, 1000);
+  }
+
+  async function connectSync() {
+    const token = document.getElementById('syncToken').value.trim();
+    if (!token) {
+      alert('Paste your GitHub token first.');
+      return;
+    }
+    syncToken = token;
+    setSyncState('Connecting…');
+    try {
+      syncGistId = await findOrCreateGist();
+      writeSetting('syncToken', syncToken);
+      writeSetting('syncGistId', syncGistId);
+      document.getElementById('syncToken').value = '';
+      showSyncConnected(true);
+      startAutoSync();
+      await syncNow();
+      updateStatus('✅ Sync connected');
+    } catch(e) {
+      syncToken = null;
+      syncGistId = null;
+      setSyncState(e.message, 'err');
+    }
+  }
+
+  function disconnectSync() {
+    if (!confirm('Stop syncing on this device? Your tasks stay here and in the gist.')) return;
+    syncToken = null;
+    syncGistId = null;
+    writeSetting('syncToken', null);
+    writeSetting('syncGistId', null);
+    showSyncConnected(false);
+    setSyncState('Not connected');
+  }
+
+  function initSync() {
+    syncToken = readSetting('syncToken');
+    syncGistId = readSetting('syncGistId');
+    if (!syncToken || !syncGistId) {
+      syncToken = null;
+      syncGistId = null;
+      return;
+    }
+    showSyncConnected(true);
+    syncNow();
+    startAutoSync();
+  }
+
+  let autoSyncStarted = false;
+  function startAutoSync() {
+    if (autoSyncStarted) return;
+    autoSyncStarted = true;
+    setInterval(syncNow, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') syncNow();
+    });
+    window.addEventListener('online', syncNow);
+  }
+
+  // Start
+  init();
+  </script>
+</body>
+</html>
