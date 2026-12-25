@@ -2,6 +2,10 @@
 
 Live app: https://rafeekraf33k.github.io/daily-task-automator/
 
+Each reminder has a date, a time and a repeat: Once, Daily, Weekdays, Weekends,
+Weekly (same weekday), Monthly (same day of the month) or Yearly (same date).
+A "Once" reminder fires on its date; a repeating one starts on it.
+
 Run the tests: `node tests/sync.test.js` and `node tests/reminders.test.js`
 
 ## Looks
